@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { getOrders, getProducts, getUsers } from "./db";
-import { createOrder, findOrder, updateOrderStatus } from "./orders";
+import { createOrder, getOrder, updateOrderStatus } from "./orders";
 import { openStream } from "./sse";
 import { Status } from "./types";
+import { parseCreateOrderBody, parseId } from "./validation";
 
 export const router = Router();
 
@@ -23,32 +24,16 @@ router.get("/orders", async (_req, res) => {
 });
 
 router.get("/orders/:id", async (req, res) => {
-  const order = await findOrder(Number(req.params.id));
-  if (!order) {
-    res.status(404).json({ error: "Commande introuvable" });
-    return;
-  }
-  res.json(order);
+  res.json(await getOrder(parseId(req.params.id)));
 });
 
 router.get("/orders/:id/events", async (req, res) => {
-  const order = await findOrder(Number(req.params.id));
-  if (!order) {
-    res.status(404).json({ error: "Commande introuvable" });
-    return;
-  }
+  const order = await getOrder(parseId(req.params.id));
   openStream(res, order.id);
 });
 
-type CreateOrderBody = {
-  userId: number;
-  productId: number;
-  quantity: number;
-};
-
 router.post("/orders", async (req, res) => {
-  const { userId, productId, quantity } = req.body as CreateOrderBody;
-  const order = await createOrder(userId, productId, quantity);
+  const order = await createOrder(parseCreateOrderBody(req.body));
   res.status(201).json(order);
 });
 
@@ -58,6 +43,6 @@ type UpdateStatusBody = {
 
 router.patch("/orders/:id/status", async (req, res) => {
   const { status } = req.body as UpdateStatusBody;
-  const order = await updateOrderStatus(Number(req.params.id), status);
+  const order = await updateOrderStatus(parseId(req.params.id), status);
   res.json(order);
 });

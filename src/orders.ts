@@ -1,29 +1,41 @@
-import { getOrders, getProducts, saveOrders, saveProducts } from "./db";
+import { getOrders, getProducts, getUsers, saveOrders, saveProducts } from "./db";
+import { HttpError } from "./errors";
 import { broadcastOrder, broadcastStock } from "./sse";
 import { Order, Status } from "./types";
 
 const DELIVERY_DELAY_MS = 20_000;
 
+export type CreateOrderInput = Pick<Order, "userId" | "productId" | "quantity">;
+
 function nextOrderId(orders: Order[]): number {
   return orders.reduce((max, order) => Math.max(max, order.id), 0) + 1;
 }
 
-export async function findOrder(id: number): Promise<Order | undefined> {
-  const orders = await getOrders();
-  return orders.find((o) => o.id === id);
+function findOrderIn(orders: Order[], id: number): Order {
+  const order = orders.find((o) => o.id === id);
+  if (!order) throw new HttpError(404, `Commande ${id} introuvable`);
+  return order;
 }
 
-export async function createOrder(
-  userId: number,
-  productId: number,
-  quantity: number,
-): Promise<Order> {
+export async function getOrder(id: number): Promise<Order> {
+  return findOrderIn(await getOrders(), id);
+}
+
+export async function createOrder({ userId, productId, quantity }: CreateOrderInput): Promise<Order> {
+  const users = await getUsers();
+  if (!users.some((u) => u.id === userId)) {
+    throw new HttpError(404, `Utilisateur ${userId} introuvable`);
+  }
+
   const products = await getProducts();
-  const orders = await getOrders();
-
   const product = products.find((p) => p.id === productId);
-  if (!product) throw new Error("Produit introuvable");
+  if (!product) throw new HttpError(404, `Produit ${productId} introuvable`);
 
+  if (product.stock < quantity) {
+    throw new HttpError(409, `Stock insuffisant pour ${product.name} : ${product.stock} disponible(s)`);
+  }
+
+  const orders = await getOrders();
   product.stock -= quantity;
 
   const order: Order = {
@@ -47,9 +59,7 @@ export async function createOrder(
 
 export async function updateOrderStatus(id: number, status: Status): Promise<Order> {
   const orders = await getOrders();
-
-  const order = orders.find((o) => o.id === id);
-  if (!order) throw new Error("Commande introuvable");
+  const order = findOrderIn(orders, id);
 
   if (status === "cancelled") return cancelOrder(order, orders);
 

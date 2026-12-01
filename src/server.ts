@@ -1,6 +1,7 @@
-import express from "express";
+import express, { NextFunction, Request, Response } from "express";
 import path from "node:path";
 import { initDb } from "./db";
+import { HttpError } from "./errors";
 import { resumePendingDeliveries } from "./orders";
 import { router } from "./routes";
 
@@ -15,6 +16,19 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/api", router);
+
+app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (error instanceof HttpError) {
+    res.status(error.status).json({ error: error.message });
+    return;
+  }
+  if (error instanceof SyntaxError) {
+    res.status(400).json({ error: "JSON invalide" });
+    return;
+  }
+  console.error(error);
+  res.status(500).json({ error: "Erreur interne du serveur" });
+});
 
 async function start(): Promise<void> {
   await initDb();
