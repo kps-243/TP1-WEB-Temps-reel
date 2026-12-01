@@ -2,6 +2,8 @@ import { getOrders, getProducts, saveOrders, saveProducts } from "./db";
 import { broadcast } from "./sse";
 import { Order, Status } from "./types";
 
+const DELIVERY_DELAY_MS = 20_000;
+
 function nextOrderId(orders: Order[]): number {
   return orders.reduce((max, order) => Math.max(max, order.id), 0) + 1;
 }
@@ -51,7 +53,34 @@ export async function updateOrderStatus(id: number, status: Status): Promise<Ord
 
   broadcast("order-status-changed", order);
 
+  if (order.status === "shipped") scheduleDelivery(order.id);
+
   return order;
+}
+
+function scheduleDelivery(orderId: number): void {
+  setTimeout(() => {
+    deliverOrder(orderId).catch((error: unknown) => console.error(error));
+  }, DELIVERY_DELAY_MS);
+}
+
+async function deliverOrder(orderId: number): Promise<void> {
+  const orders = await getOrders();
+  const order = orders.find((o) => o.id === orderId);
+  if (!order || order.status !== "shipped") return;
+
+  order.status = "delivered";
+  await saveOrders(orders);
+
+  broadcast("order-status-changed", order);
+  console.log(`Commande ${orderId} livrée automatiquement`);
+}
+
+export async function resumePendingDeliveries(): Promise<void> {
+  const orders = await getOrders();
+  for (const order of orders) {
+    if (order.status === "shipped") scheduleDelivery(order.id);
+  }
 }
 
 async function cancelOrder(order: Order, orders: Order[]): Promise<Order> {
