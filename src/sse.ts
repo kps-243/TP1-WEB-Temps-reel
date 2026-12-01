@@ -1,6 +1,8 @@
 import { Response } from "express";
 import { Order, Product } from "./types";
 
+const RETRY_DELAY_MS = 5000;
+
 export type OrderEventName = "order-created" | "order-status-changed" | "order-cancelled";
 export type StockEventName = "stock-changed";
 
@@ -21,6 +23,7 @@ export function openStream(res: Response, orderId: Order["id"] | null = null): v
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
   res.flushHeaders();
+  res.write(`retry: ${RETRY_DELAY_MS}\n\n`);
 
   const subscriber: Subscriber = { res, orderId };
   subscribers.add(subscriber);

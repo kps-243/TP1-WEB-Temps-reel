@@ -155,11 +155,14 @@ Exigences terminées :
 - F9 : page de suivi en direct
 - F10 : tri des événements par le serveur
 
+Bonus terminés :
+
+- B3 : délai de reconnexion de 5 s (champ `retry: 5000` envoyé à l'ouverture de chaque flux)
+
 Bonus non faits :
 
 - B1 : rattrapage des événements manqués
 - B2 : fin du flux une fois la commande livrée ou annulée
-- B3 : délai de reconnexion de 5 s
 - B4 : maintien de la connexion derrière un proxy
 
 ## Choix techniques et limites
