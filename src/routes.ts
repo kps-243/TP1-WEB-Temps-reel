@@ -2,8 +2,7 @@ import { Router } from "express";
 import { getOrders, getProducts, getUsers } from "./db";
 import { createOrder, getOrder, updateOrderStatus } from "./orders";
 import { openStream } from "./sse";
-import { Status } from "./types";
-import { parseCreateOrderBody, parseId } from "./validation";
+import { parseCreateOrderBody, parseId, parseStatusBody } from "./validation";
 
 export const router = Router();
 
@@ -37,12 +36,7 @@ router.post("/orders", async (req, res) => {
   res.status(201).json(order);
 });
 
-type UpdateStatusBody = {
-  status: Status;
-};
-
 router.patch("/orders/:id/status", async (req, res) => {
-  const { status } = req.body as UpdateStatusBody;
-  const order = await updateOrderStatus(parseId(req.params.id), status);
+  const order = await updateOrderStatus(parseId(req.params.id), parseStatusBody(req.body));
   res.json(order);
 });

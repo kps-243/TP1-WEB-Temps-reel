@@ -5,6 +5,13 @@ import { Order, Status } from "./types";
 
 const DELIVERY_DELAY_MS = 20_000;
 
+const TRANSITIONS: Record<Status, Status[]> = {
+  preparing: ["shipped", "cancelled"],
+  shipped: ["delivered"],
+  delivered: [],
+  cancelled: [],
+};
+
 export type CreateOrderInput = Pick<Order, "userId" | "productId" | "quantity">;
 
 function nextOrderId(orders: Order[]): number {
@@ -60,6 +67,15 @@ export async function createOrder({ userId, productId, quantity }: CreateOrderIn
 export async function updateOrderStatus(id: number, status: Status): Promise<Order> {
   const orders = await getOrders();
   const order = findOrderIn(orders, id);
+
+  if (!TRANSITIONS[order.status].includes(status)) {
+    throw new HttpError(
+      409,
+      status === "cancelled"
+        ? `Commande ${id} non annulable : seule une commande en préparation peut l'être (statut actuel : ${order.status})`
+        : `Transition interdite pour la commande ${id} : ${order.status} → ${status}`,
+    );
+  }
 
   if (status === "cancelled") return cancelOrder(order, orders);
 
