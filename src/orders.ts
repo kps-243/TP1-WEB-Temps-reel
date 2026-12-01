@@ -1,11 +1,16 @@
 import { getOrders, getProducts, saveOrders, saveProducts } from "./db";
-import { broadcast } from "./sse";
+import { broadcastOrder, broadcastStock } from "./sse";
 import { Order, Status } from "./types";
 
 const DELIVERY_DELAY_MS = 20_000;
 
 function nextOrderId(orders: Order[]): number {
   return orders.reduce((max, order) => Math.max(max, order.id), 0) + 1;
+}
+
+export async function findOrder(id: number): Promise<Order | undefined> {
+  const orders = await getOrders();
+  return orders.find((o) => o.id === id);
 }
 
 export async function createOrder(
@@ -34,8 +39,8 @@ export async function createOrder(
   await saveProducts(products);
   await saveOrders(orders);
 
-  broadcast("order-created", order);
-  broadcast("stock-changed", product);
+  broadcastOrder("order-created", order);
+  broadcastStock(product);
 
   return order;
 }
@@ -51,7 +56,7 @@ export async function updateOrderStatus(id: number, status: Status): Promise<Ord
   order.status = status;
   await saveOrders(orders);
 
-  broadcast("order-status-changed", order);
+  broadcastOrder("order-status-changed", order);
 
   if (order.status === "shipped") scheduleDelivery(order.id);
 
@@ -72,7 +77,7 @@ async function deliverOrder(orderId: number): Promise<void> {
   order.status = "delivered";
   await saveOrders(orders);
 
-  broadcast("order-status-changed", order);
+  broadcastOrder("order-status-changed", order);
   console.log(`Commande ${orderId} livrée automatiquement`);
 }
 
@@ -93,8 +98,8 @@ async function cancelOrder(order: Order, orders: Order[]): Promise<Order> {
   await saveProducts(products);
   await saveOrders(orders);
 
-  broadcast("order-cancelled", order);
-  if (product) broadcast("stock-changed", product);
+  broadcastOrder("order-cancelled", order);
+  if (product) broadcastStock(product);
 
   return order;
 }

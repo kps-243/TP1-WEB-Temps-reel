@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { getOrders, getProducts, getUsers } from "./db";
-import { createOrder, updateOrderStatus } from "./orders";
+import { createOrder, findOrder, updateOrderStatus } from "./orders";
 import { openStream } from "./sse";
 import { Status } from "./types";
 
@@ -20,6 +20,24 @@ router.get("/products", async (_req, res) => {
 
 router.get("/orders", async (_req, res) => {
   res.json(await getOrders());
+});
+
+router.get("/orders/:id", async (req, res) => {
+  const order = await findOrder(Number(req.params.id));
+  if (!order) {
+    res.status(404).json({ error: "Commande introuvable" });
+    return;
+  }
+  res.json(order);
+});
+
+router.get("/orders/:id/events", async (req, res) => {
+  const order = await findOrder(Number(req.params.id));
+  if (!order) {
+    res.status(404).json({ error: "Commande introuvable" });
+    return;
+  }
+  openStream(res, order.id);
 });
 
 type CreateOrderBody = {

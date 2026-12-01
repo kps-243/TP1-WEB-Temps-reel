@@ -1,35 +1,49 @@
 import { Response } from "express";
+import { Order, Product } from "./types";
 
-export type EventName =
-  | "order-created"
-  | "order-status-changed"
-  | "order-cancelled"
-  | "stock-changed";
+export type OrderEventName = "order-created" | "order-status-changed" | "order-cancelled";
+export type StockEventName = "stock-changed";
 
-const subscribers = new Set<Response>();
+type Subscriber = {
+  res: Response;
+  orderId: Order["id"] | null;
+};
 
-export function sendEvent(res: Response, event: EventName, data: unknown): void {
+const subscribers = new Set<Subscriber>();
+
+function sendEvent(res: Response, event: OrderEventName | StockEventName, data: Order | Product): void {
   res.write(`event: ${event}\n`);
   res.write(`data: ${JSON.stringify(data)}\n\n`);
 }
 
-export function openStream(res: Response): void {
+export function openStream(res: Response, orderId: Order["id"] | null = null): void {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
   res.flushHeaders();
 
-  subscribers.add(res);
-  console.log(`Abonné connecté (${subscribers.size} au total)`);
+  const subscriber: Subscriber = { res, orderId };
+  subscribers.add(subscriber);
+  console.log(`Abonné connecté${orderId === null ? "" : ` à la commande ${orderId}`} (${subscribers.size} au total)`);
 
   res.on("close", () => {
-    subscribers.delete(res);
+    subscribers.delete(subscriber);
     console.log(`Abonné déconnecté (${subscribers.size} au total)`);
   });
 }
 
-export function broadcast(event: EventName, data: unknown): void {
-  for (const res of subscribers) {
-    sendEvent(res, event, data);
+export function broadcastOrder(event: OrderEventName, order: Order): void {
+  for (const subscriber of subscribers) {
+    if (subscriber.orderId === null || subscriber.orderId === order.id) {
+      sendEvent(subscriber.res, event, order);
+    }
+  }
+}
+
+export function broadcastStock(product: Product): void {
+  for (const subscriber of subscribers) {
+    if (subscriber.orderId === null) {
+      sendEvent(subscriber.res, "stock-changed", product);
+    }
   }
 }
