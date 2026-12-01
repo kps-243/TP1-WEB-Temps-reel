@@ -1,0 +1,25 @@
+{
+  "name": "tp1-web-temps-reel",
+  "version": "1.0.0",
+  "description": "Suivi de commandes en direct avec Server-Sent Events",
+  "main": "dist/server.js",
+  "type": "commonjs",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kps-243/TP1-WEB-Temps-reel.git"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
