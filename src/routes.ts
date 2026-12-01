@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { getOrders, getProducts, getUsers } from "./db";
-import { createOrder } from "./orders";
+import { createOrder, updateOrderStatus } from "./orders";
 import { openStream } from "./sse";
+import { Status } from "./types";
 
 export const router = Router();
 
@@ -31,4 +32,14 @@ router.post("/orders", async (req, res) => {
   const { userId, productId, quantity } = req.body as CreateOrderBody;
   const order = await createOrder(userId, productId, quantity);
   res.status(201).json(order);
+});
+
+type UpdateStatusBody = {
+  status: Status;
+};
+
+router.patch("/orders/:id/status", async (req, res) => {
+  const { status } = req.body as UpdateStatusBody;
+  const order = await updateOrderStatus(Number(req.params.id), status);
+  res.json(order);
 });
