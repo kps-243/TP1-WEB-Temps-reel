@@ -2,6 +2,7 @@ import { Response } from "express";
 import { Order, Product } from "./types";
 
 const RETRY_DELAY_MS = 5000;
+const HEARTBEAT_INTERVAL_MS = 15_000;
 
 export type OrderEventName = "order-created" | "order-status-changed" | "order-cancelled";
 export type StockEventName = "stock-changed";
@@ -33,6 +34,14 @@ export function openStream(res: Response, orderId: Order["id"] | null = null): v
     subscribers.delete(subscriber);
     console.log(`Abonné déconnecté (${subscribers.size} au total)`);
   });
+}
+
+export function startHeartbeat(): void {
+  setInterval(() => {
+    for (const subscriber of subscribers) {
+      subscriber.res.write(": heartbeat\n\n");
+    }
+  }, HEARTBEAT_INTERVAL_MS);
 }
 
 export function broadcastOrder(event: OrderEventName, order: Order): void {

@@ -4,6 +4,7 @@ import { initDb } from "./db";
 import { HttpError } from "./errors";
 import { resumePendingDeliveries } from "./orders";
 import { router } from "./routes";
+import { startHeartbeat } from "./sse";
 
 const PORT = 3000;
 const app = express();
@@ -33,6 +34,7 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
 async function start(): Promise<void> {
   await initDb();
   await resumePendingDeliveries();
+  startHeartbeat();
   app.listen(PORT, () => {
     console.log(`Serveur démarré sur http://localhost:${PORT}`);
   });
