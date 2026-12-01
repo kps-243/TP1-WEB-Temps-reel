@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suivi de commande</title>
+  <style>
+    .step { flex: 1; padding: 8px; text-align: center; background: #eee; }
+    .step.done { background: #cfc; }
+    .step.current { background: #4a4; color: #fff; }
+    .cancelled .step { background: #fcc; }
+    .error { color: red; }
+  </style>
+</head>
+<body style="font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px;">
+  <h1>Suivi de commande</h1>
+
+  <form id="form">
+    <input id="order-id" type="number" min="1" placeholder="Numéro de commande" required>
+    <button type="submit">Suivre</button>
+  </form>
+
+  <section id="tracking" hidden>
+    <p>Commande n°<span id="order-number"></span> : <span id="details"></span></p>
+    <p>Statut : <strong id="status"></strong></p>
+    <div id="steps" style="display: flex; gap: 8px;">
+      <div class="step" data-status="preparing">En préparation</div>
+      <div class="step" data-status="shipped">Expédiée</div>
+      <div class="step" data-status="delivered">Livrée</div>
+    </div>
+    <p id="connection" style="color: #666;"></p>
+    <h2>Événements reçus</h2>
+    <ul id="log" style="font-family: monospace;"></ul>
+  </section>
+
+  <p id="error" class="error"></p>
+
+  <script>
+    const LABELS = {
+      preparing: "En préparation",
+      shipped: "Expédiée",
+      delivered: "Livrée",
+      cancelled: "Annulée",
+    };
+    const STEPS = ["preparing", "shipped", "delivered"];
+
+    const orderId = new URLSearchParams(location.search).get("id");
+
+    document.getElementById("form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      location.search = `?id=${document.getElementById("order-id").value}`;
+    });
+
+    function render(order) {
+      document.getElementById("order-number").textContent = order.id;
+      document.getElementById("details").textContent =
+        `produit ${order.productId} × ${order.quantity}, créée le ${new Date(order.createdAt).toLocaleString("fr-FR")}`;
+      document.getElementById("status").textContent = LABELS[order.status];
+
+      const steps = document.getElementById("steps");
+      steps.classList.toggle("cancelled", order.status === "cancelled");
+      const currentIndex = STEPS.indexOf(order.status);
+      for (const step of steps.children) {
+        const index = STEPS.indexOf(step.dataset.status);
+        step.classList.toggle("done", index < currentIndex);
+        step.classList.toggle("current", index === currentIndex);
+      }
+    }
+
+    function log(text) {
+      const item = document.createElement("li");
+      item.textContent = `${new Date().toLocaleTimeString("fr-FR")} ${text}`;
+      document.getElementById("log").prepend(item);
+    }
+
+    function setConnection(text) {
+      document.getElementById("connection").textContent = text;
+    }
+
+    async function track(id) {
+      document.getElementById("order-id").value = id;
+
+      const response = await fetch(`/api/orders/${id}`);
+      if (!response.ok) {
+        document.getElementById("error").textContent = `Commande ${id} introuvable`;
+        return;
+      }
+      render(await response.json());
+      document.getElementById("tracking").hidden = false;
+
+      const source = new EventSource(`/api/orders/${id}/events`);
+
+      source.addEventListener("open", () => setConnection("🟢 Connecté au flux en direct"));
+      source.addEventListener("error", () => setConnection("🔴 Connexion perdue, reconnexion…"));
+
+      for (const name of ["order-status-changed", "order-cancelled"]) {
+        source.addEventListener(name, (event) => {
+          const order = JSON.parse(event.data);
+          render(order);
+          log(`${name} → ${LABELS[order.status]}`);
+        });
+      }
+    }
+
+    if (orderId) track(orderId);
+  </script>
+</body>
+</html>
