@@ -35,6 +35,8 @@ export async function createOrder({ userId, productId, quantity }: CreateOrderIn
   }
 
   const products = await getProducts();
+  const orders = await getOrders();
+
   const product = products.find((p) => p.id === productId);
   if (!product) throw new HttpError(404, `Produit ${productId} introuvable`);
 
@@ -42,7 +44,6 @@ export async function createOrder({ userId, productId, quantity }: CreateOrderIn
     throw new HttpError(409, `Stock insuffisant pour ${product.name} : ${product.stock} disponible(s)`);
   }
 
-  const orders = await getOrders();
   product.stock -= quantity;
 
   const order: Order = {
@@ -89,6 +90,22 @@ export async function updateOrderStatus(id: number, status: Status): Promise<Ord
   return order;
 }
 
+async function cancelOrder(order: Order, orders: Order[]): Promise<Order> {
+  const products = await getProducts();
+  const product = products.find((p) => p.id === order.productId);
+
+  order.status = "cancelled";
+  if (product) product.stock += order.quantity;
+
+  await saveProducts(products);
+  await saveOrders(orders);
+
+  broadcastOrder("order-cancelled", order);
+  if (product) broadcastStock(product);
+
+  return order;
+}
+
 function scheduleDelivery(orderId: number): void {
   setTimeout(() => {
     deliverOrder(orderId).catch((error: unknown) => console.error(error));
@@ -112,20 +129,4 @@ export async function resumePendingDeliveries(): Promise<void> {
   for (const order of orders) {
     if (order.status === "shipped") scheduleDelivery(order.id);
   }
-}
-
-async function cancelOrder(order: Order, orders: Order[]): Promise<Order> {
-  const products = await getProducts();
-  const product = products.find((p) => p.id === order.productId);
-
-  order.status = "cancelled";
-  if (product) product.stock += order.quantity;
-
-  await saveProducts(products);
-  await saveOrders(orders);
-
-  broadcastOrder("order-cancelled", order);
-  if (product) broadcastStock(product);
-
-  return order;
 }

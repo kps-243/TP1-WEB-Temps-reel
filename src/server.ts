@@ -38,4 +38,7 @@ async function start(): Promise<void> {
   });
 }
 
-start();
+start().catch((error: unknown) => {
+  console.error("Impossible de démarrer le serveur :", error);
+  process.exit(1);
+});
